@@ -21,7 +21,7 @@ export const newAdjustmentStock = async (
     const { userUuid, productUuid, newRegisterAdjustmentStockData } =
       registerAdjustmentStockInput;
     const { newStock, reason, note } = newRegisterAdjustmentStockData;
-    await getUserByUuid(userUuid, manager);
+    const adjustedByUser = await getUserByUuid(userUuid, manager);
 
     const foundProduct = await productRepository.findOne({
       where: { uuid: productUuid },
@@ -30,6 +30,13 @@ export const newAdjustmentStock = async (
 
     if (!foundProduct) {
       throw new AppError("Product not found", 404);
+    }
+
+    if (!foundProduct.isActive) {
+      throw new AppError(
+        "Cannot register adjustments for an inactive product",
+        409,
+      );
     }
 
     const expectedStock = foundProduct.stock;
@@ -60,6 +67,10 @@ export const newAdjustmentStock = async (
         difference,
         createdAt: newAdjustment.createdAt.toISOString(),
         adjustedByUuid: newAdjustment.adjustedByUuid,
+        reason: newAdjustment.reason ?? "Auditory",
+        note: newAdjustment.note ?? "No note",
+        product: { uuid: foundProduct.uuid, name: foundProduct.name },
+        adjustedBy: { uuid: adjustedByUser.uuid, name: adjustedByUser.name },
       },
     };
   });
@@ -79,6 +90,8 @@ export const getAdjustmentsStock = async (
       "adjustment.actualStock",
       "adjustment.createdAt",
       "adjustment.adjustedByUuid",
+      "adjustment.reason",
+      "adjustment.note",
       "product.uuid",
       "product.name",
       "user.uuid",
@@ -150,6 +163,10 @@ export const getAdjustmentsStock = async (
     actualStock: adj.actualStock,
     difference: adj.difference,
     createdAt: adj.createdAt.toISOString(),
+    reason: adj.reason ?? "Auditory",
+    note: adj.note ?? "No note",
+    product: { uuid: adj.product.uuid, name: adj.product.name },
+    adjustedBy: { uuid: adj.adjustedBy.uuid, name: adj.adjustedBy.name },
   }));
   return {
     success: true,
@@ -165,8 +182,9 @@ export const getAdjustmentsStock = async (
 export const getAdjustmentByUuid = async (
   adjustmentUuid: string,
 ): Promise<ApiResponse<AdjustmentResponseDto>> => {
-  const foundAdjustment = await adjustmentStockRepository.findOneBy({
-    uuid: adjustmentUuid,
+  const foundAdjustment = await adjustmentStockRepository.findOne({
+    where: { uuid: adjustmentUuid },
+    relations: ["product", "adjustedBy"],
   });
 
   if (!foundAdjustment) {
@@ -180,6 +198,16 @@ export const getAdjustmentByUuid = async (
     actualStock: foundAdjustment.actualStock,
     difference: foundAdjustment.difference,
     createdAt: foundAdjustment.createdAt.toISOString(),
+    reason: foundAdjustment.reason ?? "Auditory",
+    note: foundAdjustment.note ?? "No note",
+    product: {
+      uuid: foundAdjustment.product.uuid,
+      name: foundAdjustment.product.name,
+    },
+    adjustedBy: {
+      uuid: foundAdjustment.adjustedBy.uuid,
+      name: foundAdjustment.adjustedBy.name,
+    },
   };
 
   return {
