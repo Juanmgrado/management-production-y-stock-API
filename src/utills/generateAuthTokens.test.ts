@@ -8,6 +8,7 @@ describe("generateAuthTokens", () => {
       uuid: "user-123",
       email: "testUser@mail.com",
       isAdmin: false,
+      tokenVersion: 0,
     };
 
     const { accessToken, refreshToken } = generateAuthTokens(testUser);
@@ -19,5 +20,6 @@ describe("generateAuthTokens", () => {
     expect(decoded.uuid).toBe(testUser.uuid);
     expect(decoded.email).toBe(testUser.email);
     expect(decoded.isAdmin).toBe(testUser.isAdmin);
+    expect(decoded.tokenVersion).toBe(testUser.tokenVersion);
   });
 });

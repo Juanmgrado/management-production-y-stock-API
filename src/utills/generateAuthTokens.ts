@@ -8,6 +8,7 @@ export const generateAuthTokens = (user: AuthUser): AuthTokens => {
     uuid: user.uuid,
     email: user.email,
     isAdmin: user.isAdmin,
+    tokenVersion: user.tokenVersion,
   };
 
   const accessToken: string = jwt.sign(payload, process.env.JWT_SECRET!, {

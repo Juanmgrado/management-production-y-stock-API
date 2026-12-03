@@ -275,6 +275,10 @@ export const updateUser = async (
   return result;
 };
 
+export const revokeUserSessions = async (userUuid: string): Promise<void> => {
+  await userRepository.increment({ uuid: userUuid }, "tokenVersion", 1);
+};
+
 export const changeUserPassword = async (
   changeUserPasswordInput: ChangeUserPasswordInput,
 ): Promise<UpdateUserResult> => {
@@ -290,6 +294,8 @@ export const changeUserPassword = async (
   const newPasswordHashed = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
   user.password = newPasswordHashed;
+  // invalidates tokens issued before the password change on every other session
+  user.tokenVersion += 1;
 
   await userRepository.save(user);
 
