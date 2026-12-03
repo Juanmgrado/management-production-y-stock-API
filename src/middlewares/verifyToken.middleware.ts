@@ -30,6 +30,14 @@ export const verifyToken = async (
         .status(403)
         .json({ message: "The user is not active. Contact an admin." });
     }
+
+    if (user.tokenVersion !== decodedToken.tokenVersion) {
+      clearAuthCookies(res);
+      return res
+        .status(401)
+        .json({ message: "Session expired. Please log in again." });
+    }
+
     req.user = decodedToken;
 
     next();

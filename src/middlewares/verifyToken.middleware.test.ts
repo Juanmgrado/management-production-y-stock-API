@@ -84,6 +84,36 @@ describe("verifyToken", () => {
     expect(next).toHaveBeenCalled();
   });
 
+  it("should respond 401 and clear cookies when the token's tokenVersion is stale (revoked session)", async () => {
+    const validToken = jwt.sign(
+      {
+        uuid: "user-123",
+        email: "test@test.com",
+        isAdmin: false,
+        tokenVersion: 0,
+      },
+      process.env.JWT_SECRET!,
+    );
+    const req = { cookies: { accessToken: validToken } } as any;
+    const res = createMockRes();
+    const next = vi.fn();
+
+    vi.mocked(userService.getUserByUuid).mockResolvedValue({
+      uuid: "user-123",
+      isActive: true,
+      tokenVersion: 1,
+    } as any);
+
+    await verifyToken(req, res as any, next);
+
+    expect(res.clearCookie).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith({
+      message: "Session expired. Please log in again.",
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it("should respond 403 when the user does not exist", async () => {
     const validToken = jwt.sign(
       { uuid: "user-123", email: "test@test.com", isAdmin: false },

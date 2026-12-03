@@ -3,8 +3,8 @@ import { loginUser } from "../services/authService.js";
 import { AppError } from "../middlewares/errorHandler.middleware.js";
 import { generateAuthTokens } from "../utills/generateAuthTokens.js";
 import jwt from "jsonwebtoken";
-import { AuthUser } from "../types/types.js";
-import { getUserByUuid } from "../services/userService.js";
+import { JwtPayload } from "../types/types.js";
+import { getUserByUuid, revokeUserSessions } from "../services/userService.js";
 import { clearAuthCookies } from "../utills/clearAuthCookies.js";
 import {
   ACCESS_TOKEN_COOKIE_OPTIONS,
@@ -55,7 +55,7 @@ export const refreshTokenController = async (
     const decodedToken = jwt.verify(
       refreshToken,
       process.env.JWT_SECRET!,
-    ) as AuthUser;
+    ) as JwtPayload;
 
     const user = await getUserByUuid(decodedToken.uuid);
 
@@ -63,7 +63,11 @@ export const refreshTokenController = async (
       throw new AppError("User is not active", 403);
     }
 
-    const newTokens = generateAuthTokens(decodedToken);
+    if (user.tokenVersion !== decodedToken.tokenVersion) {
+      throw new AppError("Session expired. Please log in again.", 401);
+    }
+
+    const newTokens = generateAuthTokens(user);
 
     res
       .cookie("accessToken", newTokens.accessToken, ACCESS_TOKEN_COOKIE_OPTIONS)
@@ -78,7 +82,18 @@ export const refreshTokenController = async (
   }
 };
 
-export const logoutController = async (req: Request, res: Response) => {
-  clearAuthCookies(res);
-  res.json({ message: "Logged out successfully" });
+export const logoutController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    if (req.user) {
+      await revokeUserSessions(req.user.uuid);
+    }
+    clearAuthCookies(res);
+    res.json({ message: "Logged out successfully" });
+  } catch (error) {
+    next(error);
+  }
 };
