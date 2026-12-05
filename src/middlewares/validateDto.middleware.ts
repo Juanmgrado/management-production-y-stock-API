@@ -4,7 +4,7 @@ import { validate } from "class-validator";
 import { EMPTY_DATA_COUNT } from "../utills/consts.js";
 
 export const validateDto =
-  (DtoClass: ClassConstructor<any>) =>
+  (DtoClass: ClassConstructor<object>) =>
   async (req: Request, res: Response, next: NextFunction) => {
     const dtoObject = plainToInstance(DtoClass, req.body);
 

@@ -8,7 +8,7 @@ import {
 export class MatchPasswordConstraint implements ValidatorConstraintInterface {
   validate(value: string, args: ValidationArguments) {
     const [relatedPropertyName] = args.constraints;
-    const object = args.object as any;
+    const object = args.object as Record<string, unknown>;
     return object[relatedPropertyName] === value;
   }
 
