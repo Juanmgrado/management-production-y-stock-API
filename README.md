@@ -10,16 +10,19 @@ It handles users, products, stock movements (in/out) and stock adjustments, with
 
 ## Features
 
-- 🔐 **JWT authentication** via HTTP-only cookies (access + refresh tokens) with logout and token refresh.
-- 👤 **User management** (admin only): create, update, deactivate/reactivate and list users with filters.
-- 📦 **Product catalog**: create, list (with filters & pagination), fetch by id and soft-delete.
-- 🔄 **Stock movements**: register `IN` / `OUT` movements that update product stock.
+- 🔐 **JWT authentication** via HTTP-only cookies (access + refresh tokens), with an optional "remember me" on login (session vs. persistent cookies), logout, and token refresh.
+- 🛑 **Server-side session revocation**: a `tokenVersion` on each user is embedded in every signed token; logout and password changes bump it, instantly invalidating every token issued before that point — not just the current session's cookie.
+- 🙋 **Self-service account**: `GET /auth/me`, change your own password, and set a custom profile picture (`PATCH /auth/avatar`, a validated base64 image).
+- 👤 **User management** (admin only): create, update, deactivate/reactivate and list users with filters. Admins can't deactivate their own account or remove their own admin role (no self-lockout).
+- 📦 **Product catalog**: list (filters & pagination) is open to any logged-in user; create/update/soft-delete are admin only. Modifying or adjusting an inactive product is rejected.
+- 🔄 **Stock movements**: register `IN` / `OUT` movements that update product stock, and browse the full movement history.
+- 🧮 **Stock adjustments** (admin only): set an absolute stock value while recording the expected stock and the difference, with a reason/note and a history view.
 - 📲 **Low-stock WhatsApp alerts**: sends a Twilio WhatsApp message automatically when a movement brings a product's stock down to 0 (optional — skipped if Twilio isn't configured).
-- 🧮 **Stock adjustments** (admin only): set an absolute stock value while recording the expected stock and the difference.
 - 🔒 **Concurrency-safe stock**: mutations run inside transactions with a `pessimistic_write` lock on the product row.
 - ✅ **DTO validation** with `class-validator` / `class-transformer`.
 - 📄 **Consistent responses** and **centralized error handling**.
 - 🌱 **Startup seeding** of a default admin user and sample products.
+- 🧪 **Tested**: Vitest unit tests covering auth, validation and error handling; GitHub Actions CI runs the build and test suite on every push/PR to `main`/`develop`.
 
 ## Tech Stack
 
@@ -33,6 +36,8 @@ It handles users, products, stock movements (in/out) and stock adjustments, with
 | Auth           | JSON Web Tokens + bcrypt            |
 | Validation     | class-validator / class-transformer |
 | Logging        | morgan                              |
+| Testing        | Vitest                              |
+| CI             | GitHub Actions                      |
 
 ## Architecture
 
@@ -95,6 +100,7 @@ Defined in `.env` at the project root (see [`.env.example`](.env.example)):
 | `PORT`           | no       | `3000`      | HTTP server port                     |
 | `JWT_SECRET`     | **yes**  | —           | Secret used to sign JWTs             |
 | `ADMIN_PASSWORD` | **yes**  | —           | Password for the seeded admin user   |
+| `CORS_ORIGIN`    | no       | `http://localhost:5173` | Allowed origin(s) for CORS. Comma-separate for more than one (e.g. a deployed frontend plus `localhost` for local dev) |
 | `TWILIO_ACCOUNT_SID`    | no | — | Twilio account SID, for low-stock WhatsApp alerts |
 | `TWILIO_AUTH_TOKEN`     | no | — | Twilio auth token |
 | `TWILIO_WHATSAPP_FROM`  | no | — | Twilio WhatsApp sender number (e.g. `whatsapp:+14155238886`) |
@@ -138,16 +144,28 @@ Legend: 🔓 public · 🔑 requires login · 👑 requires admin.
 | ------ | ------------------ | ------ | ---------------------------------------- |
 | POST   | `/login`           | 🔓     | Log in; sets `accessToken` & `refreshToken` cookies |
 | POST   | `/refresh`         | 🔓\*   | Issue new tokens from the `refreshToken` cookie |
-| POST   | `/logout`          | 🔑     | Clear auth cookies                       |
-| PATCH  | `/change-password` | 🔑     | Change the logged-in user's password     |
+| POST   | `/logout`          | 🔑     | Clear auth cookies and revoke every session (bumps `tokenVersion`) |
+| GET    | `/me`               | 🔑     | Get the logged-in user                   |
+| PATCH  | `/change-password` | 🔑     | Change the logged-in user's password (also revokes other sessions) |
+| PATCH  | `/avatar`           | 🔑     | Set the logged-in user's profile picture |
 
 \* `/refresh` requires a valid `refreshToken` cookie.
 
 **Login body**
 
 ```json
-{ "email": "user@admind.com", "password": "your_password" }
+{ "email": "user@admind.com", "password": "your_password", "rememberMe": true }
 ```
+
+`rememberMe` is optional and defaults to `true`. When `false`, the auth cookies are issued without `maxAge` (session cookies, cleared when the browser closes) instead of the usual 15min/72h persistent ones.
+
+**Avatar body**
+
+```json
+{ "avatarUrl": "data:image/png;base64,..." }
+```
+
+Must be a `png`/`jpeg`/`webp` data URL, up to ~150KB decoded (200,000 base64 characters).
 
 ### Users — `/api/users` 👑
 
@@ -162,21 +180,25 @@ Legend: 🔓 public · 🔑 requires login · 👑 requires admin.
 
 List filters (query params): `name`, `email`, `isAdmin`, `isActive`, `sortBy`, `order`, `page`, `limit`.
 
-### Products — `/api/products` 🔑
+An admin can't `DELETE` their own account or `PATCH` their own `isAdmin` to `false` — both are rejected with `409` to prevent locking yourself out.
 
-| Method | Endpoint            | Description                       |
-| ------ | ------------------- | --------------------------------- |
-| GET    | `/`                 | List products (filters & pagination) |
-| GET    | `/:uuid`            | Get a product by UUID             |
-| POST   | `/`                 | Create a product                  |
-| PATCH  | `/:uuid`            | Update a product                  |
-| DELETE | `/:uuid`            | Soft-delete a product             |
+### Products — `/api/products`
+
+| Method | Endpoint            | Access | Description                       |
+| ------ | ------------------- | ------ | --------------------------------- |
+| GET    | `/`                 | 🔑     | List products (filters & pagination) |
+| GET    | `/:uuid`            | 🔑     | Get a product by UUID             |
+| POST   | `/`                 | 👑     | Create a product                  |
+| PATCH  | `/:uuid`            | 👑     | Update a product                  |
+| DELETE | `/:uuid`            | 👑     | Soft-delete a product             |
 
 **Create product body**
 
 ```json
 { "name": "Product name", "stock": 100 }
 ```
+
+PATCH/DELETE on an inactive product are rejected with `409` — reactivate it first (there's currently no reactivate endpoint for products; soft-deleted products stay read-only).
 
 ### Stock Movements — `/api/movements` 🔑
 
@@ -191,7 +213,7 @@ List filters (query params): `name`, `email`, `isAdmin`, `isActive`, `sortBy`, `
 { "quantity": 10, "typeMovement": "IN", "note": "optional note" }
 ```
 
-`typeMovement` is one of `IN` | `OUT`. `OUT` movements that would push stock below zero are rejected.
+`typeMovement` is one of `IN` | `OUT`. `OUT` movements that would push stock below zero are rejected, as is any movement on an inactive product (`409`).
 
 ### Stock Adjustments — `/api/adjustments` 👑
 
@@ -206,6 +228,8 @@ List filters (query params): `name`, `email`, `isAdmin`, `isActive`, `sortBy`, `
 ```json
 { "newStock": 80, "reason": "stocktake", "note": "optional note" }
 ```
+
+Rejected with `409` on an inactive product, same as movements.
 
 ## Response Conventions
 
