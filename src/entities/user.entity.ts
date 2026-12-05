@@ -22,4 +22,7 @@ export class User {
 
   @Column({ type: "int", default: 0 })
   tokenVersion!: number;
+
+  @Column({ type: "text", nullable: true })
+  avatarUrl?: string;
 }

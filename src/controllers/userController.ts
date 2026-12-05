@@ -6,6 +6,7 @@ import {
   getAllUsers,
   getUserResponseByUuid,
   reActiveUser,
+  updateAvatar,
   updateUser,
 } from "../services/userService.js";
 import { GetUserFiltersDto } from "../dto/user/getUserFilters.dto.js";
@@ -68,6 +69,21 @@ export const getCurrentUserController = async (
     return res.status(200).json(result)
   }catch(error){
     next(error)
+  }
+};
+
+export const updateAvatarController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const { uuid } = req.user!;
+    const { avatarUrl } = req.body;
+    const result = await updateAvatar(uuid, avatarUrl);
+    return res.status(200).json(result);
+  } catch (error) {
+    next(error);
   }
 };
 
