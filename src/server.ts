@@ -38,7 +38,8 @@ app.use(
 );
 app.use(globalLimiter);
 app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
-app.use(express.json());
+// raised from the 100kb default to fit a base64-encoded avatar thumbnail
+app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.get("/", (req, res) => {
   res.json({ message: "Server on" });

@@ -4,4 +4,5 @@ export type UserResponseDto = {
   email: string;
   isAdmin: boolean;
   isActive: boolean;
+  avatarUrl?: string;
 };

@@ -18,6 +18,15 @@ export type UpdateUserResult = ApiResponse<UserResponseDto> & {
   newTokens?: AuthTokens;
 };
 
+export const toUserResponseDto = (user: User): UserResponseDto => ({
+  uuid: user.uuid,
+  name: user.name,
+  email: user.email,
+  isAdmin: user.isAdmin,
+  isActive: user.isActive,
+  ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
+});
+
 export const getAllUsers = async (
   userFilters: Partial<GetUserFiltersDto> = {},
 ): Promise<PaginatedResponse<UserResponseDto>> => {
@@ -57,13 +66,7 @@ export const getAllUsers = async (
 
   const [data, total] = await query.getManyAndCount();
 
-  const users: UserResponseDto[] = data.map((user) => ({
-    uuid: user.uuid,
-    name: user.name,
-    email: user.email,
-    isAdmin: user.isAdmin,
-    isActive: user.isActive,
-  }));
+  const users: UserResponseDto[] = data.map(toUserResponseDto);
 
   if (data.length === EMPTY_DATA_COUNT) {
     return {
@@ -126,13 +129,7 @@ export const getUserResponseByUuid = async (
   return {
     success: true,
     message: "User found successfully",
-    data: {
-      uuid: user.uuid,
-      name: user.name,
-      email: user.email,
-      isAdmin: user.isAdmin,
-      isActive: user.isActive,
-    },
+    data: toUserResponseDto(user),
   };
 };
 
@@ -151,18 +148,10 @@ export const createUser = async (
 
   await userRepository.save(user);
 
-  const userResponse: UserResponseDto = {
-    uuid: user.uuid,
-    name: user.name,
-    email: user.email,
-    isAdmin: user.isAdmin,
-    isActive: user.isActive,
-  };
-
   return {
     success: true,
     message: "User created successfully",
-    data: userResponse,
+    data: toUserResponseDto(user),
   };
 };
 
@@ -178,18 +167,10 @@ export const reActiveUser = async (
 
   await userRepository.save(foundUser);
 
-  const userResponse: UserResponseDto = {
-    uuid: foundUser.uuid,
-    email: foundUser.email,
-    name: foundUser.name,
-    isAdmin: foundUser.isAdmin,
-    isActive: foundUser.isActive,
-  };
-
   return {
     success: true,
     message: "User activated successfully",
-    data: userResponse,
+    data: toUserResponseDto(foundUser),
   };
 };
 
@@ -210,18 +191,10 @@ export const deleteUser = async (
 
   await userRepository.save(foundUser);
 
-  const userResponse: UserResponseDto = {
-    uuid: foundUser.uuid,
-    email: foundUser.email,
-    name: foundUser.name,
-    isAdmin: foundUser.isAdmin,
-    isActive: foundUser.isActive,
-  };
-
   return {
     success: true,
     message: "User deleted successfully",
-    data: userResponse,
+    data: toUserResponseDto(foundUser),
   };
 };
 
@@ -253,18 +226,10 @@ export const updateUser = async (
 
   await userRepository.save(user);
 
-  const userResponse: UserResponseDto = {
-    uuid: user.uuid,
-    email: user.email,
-    name: user.name,
-    isAdmin: user.isAdmin,
-    isActive: user.isActive,
-  };
-
   const result: UpdateUserResult = {
     success: true,
     message: "User updated successfully",
-    data: userResponse,
+    data: toUserResponseDto(user),
   };
 
   // Reissue tokens if the logged-in user changed their own email
@@ -299,18 +264,27 @@ export const changeUserPassword = async (
 
   await userRepository.save(user);
 
-  const userResponse: UserResponseDto = {
-    uuid: user.uuid,
-    name: user.name,
-    email: user.email,
-    isAdmin: user.isAdmin,
-    isActive: user.isActive,
-  };
-
   return {
     success: true,
     message: "Password changed correctly",
-    data: userResponse,
+    data: toUserResponseDto(user),
     newTokens: generateAuthTokens(user),
+  };
+};
+
+export const updateAvatar = async (
+  userUuid: string,
+  avatarUrl: string,
+): Promise<ApiResponse<UserResponseDto>> => {
+  const user = await getUserByUuid(userUuid);
+
+  user.avatarUrl = avatarUrl;
+
+  await userRepository.save(user);
+
+  return {
+    success: true,
+    message: "Avatar updated successfully",
+    data: toUserResponseDto(user),
   };
 };

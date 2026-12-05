@@ -11,6 +11,8 @@ export const MIN_PRODUCTNAME = 5;
 export const MAX_PRODUCTNAME = 30;
 export const MIN_ADJUSTMENT_STOCK = 0;
 export const MIN_QUANTITY_IN_PRODUCT = 1;
+// ~150KB of raw image once base64-decoded, enough for a resized avatar thumbnail
+export const MAX_AVATAR_LENGTH = 200000;
 export const HOST = 3000;
 export const LOCALHOST = "localhost";
 export const DB_HOST = 5432;
