@@ -14,33 +14,43 @@ export class AppError extends Error {
   }
 }
 
+type ErrorLike = {
+  name?: string;
+  message?: string;
+  code?: string;
+  isOperational?: boolean;
+  statusCode?: number;
+  status?: string;
+};
 
 export const errorHandler = (
-  err: any,
+  err: unknown,
   req: Request,
   res: Response,
   _next: NextFunction,
 ) => {
-  console.error(`[ERROR] ${req.method} ${req.url}:`, err.message);
+  const error: ErrorLike =
+    typeof err === "object" && err !== null ? (err as ErrorLike) : {};
 
-  if (err.name === "JsonWebTokenError") {
+  console.error(`[ERROR] ${req.method} ${req.url}:`, error.message);
+
+  if (error.name === "JsonWebTokenError") {
     return res.status(401).json({ status: "fail", message: "Invalid token" });
   }
-  if (err.name === "TokenExpiredError") {
+  if (error.name === "TokenExpiredError") {
     return res.status(401).json({ status: "fail", message: "Expired token" });
   }
 
-
-  if (err.code === "22P02") {
+  if (error.code === "22P02") {
     return res
       .status(400)
       .json({ status: "fail", message: "Invalid identifier format" });
   }
 
-  if (err.isOperational) {
-    return res.status(err.statusCode).json({
-      status: err.status,
-      message: err.message,
+  if (error.isOperational) {
+    return res.status(error.statusCode ?? 500).json({
+      status: error.status,
+      message: error.message,
     });
   }
 

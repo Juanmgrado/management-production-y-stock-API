@@ -96,7 +96,7 @@ export const getUserByUuidController = async (
     const { uuid } = req.params;
     const result = await getUserResponseByUuid(uuid);
     return res.status(200).json(result);
-  } catch (error: any) {
+  } catch (error) {
     next(error);
   }
 };
@@ -125,7 +125,7 @@ export const reActiveUserController = async (
     const { uuid } = req.params;
     const result = await reActiveUser(uuid);
     return res.status(200).json(result);
-  } catch (error: any) {
+  } catch (error) {
     next(error);
   }
 };
